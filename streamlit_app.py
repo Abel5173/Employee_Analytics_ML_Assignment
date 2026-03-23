@@ -121,6 +121,7 @@ def main() -> None:
                     value=default_val,
                     step=1.0,
                     format="%.2f",
+                    key=f"cls_num_{col}",
                 )
 
         for i, col in enumerate(categorical_cols):
@@ -129,7 +130,12 @@ def main() -> None:
             default_val = categorical_defaults[col]
             default_idx = options.index(default_val) if default_val in options else 0
             with target_col:
-                input_data[col] = st.selectbox(col, options=options, index=default_idx)
+                input_data[col] = st.selectbox(
+                    col,
+                    options=options,
+                    index=default_idx,
+                    key=f"cls_cat_{col}",
+                )
 
         # Convert probability -> Yes/No label.
         # For the RandomForest baseline, a lower threshold (around 0.2) usually improves recall for "Yes".
@@ -192,6 +198,7 @@ def main() -> None:
                     value=default_val,
                     step=1.0,
                     format="%.2f",
+                    key=f"reg_num_{col}",
                 )
 
         for i, col in enumerate(categorical_cols):
@@ -200,7 +207,12 @@ def main() -> None:
             default_val = categorical_defaults[col]
             default_idx = options.index(default_val) if default_val in options else 0
             with target_col:
-                input_data[col] = st.selectbox(col, options=options, index=default_idx)
+                input_data[col] = st.selectbox(
+                    col,
+                    options=options,
+                    index=default_idx,
+                    key=f"reg_cat_{col}",
+                )
 
         if st.button("Predict Monthly Income", type="primary"):
             row_df = pd.DataFrame([input_data], columns=feature_order)
