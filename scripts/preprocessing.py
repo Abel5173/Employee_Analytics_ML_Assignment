@@ -116,7 +116,7 @@ def train_val_test_split_xy(
     stratify: Optional[pd.Series] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Any, Any, Any]:
     """
-    Split into train / validation / test with the requested proportions.
+    Split into train / test with the requested proportions.
     """
     if not np.isclose(train_size + val_size + test_size, 1.0):
         raise ValueError("train_size + val_size + test_size must sum to 1.0")
