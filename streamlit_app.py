@@ -9,17 +9,35 @@ import pandas as pd
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-MODEL_PATH = PROJECT_ROOT / "models" / "random_forest_attrition.pkl"
+
+# Model artifacts for each task type.
+CLASSIFICATION_CHOICES = {
+    "Logistic Regression": PROJECT_ROOT / "models" / "logistic_regression_attrition.pkl",
+    "Random Forest": PROJECT_ROOT / "models" / "random_forest_attrition.pkl",
+}
+
+REGRESSION_CHOICES = {
+    "Linear Regression": PROJECT_ROOT / "models" / "linear_regression_income.pkl",
+    "Random Forest": PROJECT_ROOT / "models" / "random_forest_income.pkl",
+}
 
 
 @st.cache_resource
-def load_model():
-    if not MODEL_PATH.is_file():
-        raise FileNotFoundError(f"Model not found at: {MODEL_PATH}")
-    return joblib.load(MODEL_PATH)
+def load_model(task: str, model_choice: str):
+    if task == "classification":
+        model_path = CLASSIFICATION_CHOICES.get(model_choice)
+    elif task == "regression":
+        model_path = REGRESSION_CHOICES.get(model_choice)
+    else:
+        raise ValueError(f"Unknown task: {task}")
+
+    if model_path is None:
+        raise ValueError(f"Unknown model choice: {model_choice} for task={task}")
+    if not model_path.is_file():
+        raise FileNotFoundError(f"Model not found at: {model_path}")
+    return joblib.load(model_path)
 
 
-@st.cache_data
 def extract_form_schema(_model) -> tuple[list[str], list[str], dict[str, float], dict[str, list[str]], dict[str, str]]:
     """
     Build feature schema directly from the fitted preprocessing pipeline.
@@ -63,60 +81,133 @@ def extract_form_schema(_model) -> tuple[list[str], list[str], dict[str, float],
 def main() -> None:
     st.set_page_config(page_title="Employee Attrition Predictor", page_icon="📊", layout="wide")
     st.title("Employee Attrition Predictor")
-    st.caption("Model: RandomForestClassifier pipeline (`models/random_forest_attrition.pkl`)")
 
-    try:
-        model = load_model()
-        numeric_cols, categorical_cols, numeric_defaults, categorical_options, categorical_defaults = (
-            extract_form_schema(model)
+    classification_tab, regression_tab = st.tabs(
+        ["Attrition (Classification)", "Monthly Income (Regression)"]
+    )
+
+    with classification_tab:
+        model_choice = st.selectbox(
+            "Model",
+            options=list(CLASSIFICATION_CHOICES.keys()),
+            index=0,  # Logistic Regression default (better minority recall)
         )
-    except Exception as exc:
-        st.error(f"Failed to initialize app: {exc}")
-        return
+        st.caption(f"Selected model file: `{CLASSIFICATION_CHOICES[model_choice].name}`")
 
-    feature_order = numeric_cols + categorical_cols
-
-    st.subheader("Employee Inputs")
-    st.write("Provide employee profile details, then click **Predict Attrition Risk**.")
-
-    # Build two balanced columns for a cleaner long form.
-    c1, c2 = st.columns(2)
-    input_data: dict[str, object] = {}
-
-    for i, col in enumerate(numeric_cols):
-        target_col = c1 if i % 2 == 0 else c2
-        default_val = numeric_defaults[col]
-        with target_col:
-            input_data[col] = st.number_input(
-                label=col,
-                value=default_val,
-                step=1.0,
-                format="%.2f",
+        try:
+            model = load_model("classification", model_choice)
+            numeric_cols, categorical_cols, numeric_defaults, categorical_options, categorical_defaults = (
+                extract_form_schema(model)
             )
+        except Exception as exc:
+            st.error(f"Failed to initialize classification app: {exc}")
+            return
 
-    for i, col in enumerate(categorical_cols):
-        target_col = c1 if i % 2 == 0 else c2
-        options = categorical_options[col]
-        default_val = categorical_defaults[col]
-        default_idx = options.index(default_val) if default_val in options else 0
-        with target_col:
-            input_data[col] = st.selectbox(col, options=options, index=default_idx)
+        feature_order = numeric_cols + categorical_cols
 
-    if st.button("Predict Attrition Risk", type="primary"):
-        row_df = pd.DataFrame([input_data], columns=feature_order)
+        st.subheader("Employee Inputs")
+        st.write("Provide employee profile details, then click **Predict Attrition Risk**.")
 
-        pred = int(model.predict(row_df)[0])
-        prob = float(model.predict_proba(row_df)[0, 1])
-        label = "Yes" if pred == 1 else "No"
+        # Build two balanced columns for a cleaner long form.
+        c1, c2 = st.columns(2)
+        input_data: dict[str, object] = {}
 
-        st.subheader("Prediction")
-        st.write(f"**Predicted Attrition:** {label}")
-        st.write(f"**Probability (Yes):** {prob:.2%}")
+        for i, col in enumerate(numeric_cols):
+            target_col = c1 if i % 2 == 0 else c2
+            default_val = numeric_defaults[col]
+            with target_col:
+                input_data[col] = st.number_input(
+                    label=col,
+                    value=default_val,
+                    step=1.0,
+                    format="%.2f",
+                )
 
-        if prob >= 0.5:
-            st.warning("High attrition risk according to current threshold (0.5).")
-        else:
-            st.success("Lower attrition risk according to current threshold (0.5).")
+        for i, col in enumerate(categorical_cols):
+            target_col = c1 if i % 2 == 0 else c2
+            options = categorical_options[col]
+            default_val = categorical_defaults[col]
+            default_idx = options.index(default_val) if default_val in options else 0
+            with target_col:
+                input_data[col] = st.selectbox(col, options=options, index=default_idx)
+
+        # Convert probability -> Yes/No label.
+        # For the RandomForest baseline, a lower threshold (around 0.2) usually improves recall for "Yes".
+        default_threshold = 0.5 if model_choice == "Logistic Regression" else 0.20
+        threshold = st.slider(
+            "Decision threshold for Attrition (Probability >= threshold => Yes)",
+            min_value=0.01,
+            max_value=0.99,
+            value=float(default_threshold),
+            step=0.01,
+        )
+
+        if st.button("Predict Attrition Risk", type="primary"):
+            row_df = pd.DataFrame([input_data], columns=feature_order)
+            pred = int(model.predict(row_df)[0])
+            prob = float(model.predict_proba(row_df)[0, 1])
+
+            label = "Yes" if prob >= threshold else "No"
+
+            st.subheader("Prediction")
+            st.write(f"**Predicted Attrition:** {label}")
+            st.write(f"**Probability (Yes):** {prob:.2%}")
+
+            if label == "Yes":
+                st.warning(f"High attrition risk according to threshold ({threshold:.2f}).")
+            else:
+                st.success(f"Lower attrition risk according to threshold ({threshold:.2f}).")
+
+    with regression_tab:
+        model_choice = st.selectbox(
+            "Model",
+            options=list(REGRESSION_CHOICES.keys()),
+            index=0,  # Linear Regression default
+        )
+        st.caption(f"Selected model file: `{REGRESSION_CHOICES[model_choice].name}`")
+
+        try:
+            model = load_model("regression", model_choice)
+            numeric_cols, categorical_cols, numeric_defaults, categorical_options, categorical_defaults = (
+                extract_form_schema(model)
+            )
+        except Exception as exc:
+            st.error(f"Failed to initialize regression app: {exc}")
+            return
+
+        feature_order = numeric_cols + categorical_cols
+
+        st.subheader("Employee Inputs")
+        st.write("Provide employee profile details, then click **Predict Monthly Income**.")
+
+        c1, c2 = st.columns(2)
+        input_data: dict[str, object] = {}
+
+        for i, col in enumerate(numeric_cols):
+            target_col = c1 if i % 2 == 0 else c2
+            default_val = numeric_defaults[col]
+            with target_col:
+                input_data[col] = st.number_input(
+                    label=col,
+                    value=default_val,
+                    step=1.0,
+                    format="%.2f",
+                )
+
+        for i, col in enumerate(categorical_cols):
+            target_col = c1 if i % 2 == 0 else c2
+            options = categorical_options[col]
+            default_val = categorical_defaults[col]
+            default_idx = options.index(default_val) if default_val in options else 0
+            with target_col:
+                input_data[col] = st.selectbox(col, options=options, index=default_idx)
+
+        if st.button("Predict Monthly Income", type="primary"):
+            row_df = pd.DataFrame([input_data], columns=feature_order)
+            income = float(model.predict(row_df)[0])
+
+            st.subheader("Prediction")
+            st.write(f"**Predicted Monthly Income:** ${income:,.2f}")
 
 
 if __name__ == "__main__":

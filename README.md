@@ -134,6 +134,10 @@ The app returns:
 
 After deployment, Streamlit gives you a public URL that your teacher can open and test directly.
 
+Note: the Streamlit app includes both:
+- `Attrition (Classification)`
+- `Monthly Income (Regression)` prediction
+
 ## Submission artifacts
 
 - **Process write-up (Markdown):** `reports/ML_Process_Documentation.md` — answers the ML-process rubric; fill placeholders and paste notebook metrics, then export to **PDF** if your instructor requires a PDF.
