@@ -40,7 +40,7 @@ Organizations lose money and continuity when employees leave unexpectedly. HR an
 
 **Operational success (interpretation)**
 - Models should **generalize**: validation and **held-out test** metrics should be close (no large train–test gap).
-- **Feature importances** (Random Forest) support HR-facing explanations.
+- **Linear model coefficients** (Perceptron / Logistic Regression) support HR-facing explanations.
 
 ---
 
@@ -156,7 +156,7 @@ Both tasks are **supervised**.
 | Task | Models selected | Rationale |
 |------|-----------------|-----------|
 | **Classification** | **Logistic Regression** | Linear decision boundary, fast, interpretable coefficients in transformed space; strong baseline with regularization-friendly setup. |
-| **Classification** | **Random Forest** | Nonlinear boundaries, handles interactions, **feature importances** for HR narratives; robust default performance. |
+| **Classification** | **Perceptron (calibrated)** | Fast linear baseline; works well with scaled + one-hot encoded features; provides probabilities via calibration. |
 | **Regression** | **Linear Regression** | Interpretable baseline for continuous target. |
 | **Regression** | **Random Forest Regressor** | Captures nonlinearities between job level, tenure, role, and income. |
 
@@ -200,7 +200,7 @@ Current splitting is **80/20 train-test** with no explicit validation set by def
 | Model | Val Accuracy | Val Precision | Val Recall | Val F1 | Val ROC-AUC |
 |-------|----------------|---------------|------------|--------|-------------|
 | Logistic Regression | 0.7534 | 0.3721 | 0.7368 | 0.4925 | 0.8273 |
-| Random Forest | 0.8614 | 0.8762 | 0.1737 | 0.2835 | 0.8043 |
+| Perceptron (calibrated) | (update) | (update) | (update) | (update) | (update) |
 
 **Regression metrics (validation):** MSE, RMSE, R²
 
@@ -218,7 +218,7 @@ Same metrics on the **held-out 20% test** set (report after validation choices a
 | Model | Test Accuracy | Test Precision | Test Recall | Test F1 | Test ROC-AUC |
 |-------|---------------|----------------|-------------|---------|--------------|
 | Logistic Regression | 0.7517 | 0.3488 | 0.6383 | 0.4511 | 0.8032 |
-| Random Forest | 0.8469 | 0.6250 | 0.1064 | 0.1818 | 0.7832 |
+| Perceptron (calibrated) | (update) | (update) | (update) | (update) | (update) |
 
 **Regression (test)**
 
@@ -243,7 +243,7 @@ This project focuses on **supervised** classification and regression. **Silhouet
 **Observed behavior from executed runs:**
 - **Classification:**
   - Logistic Regression: train F1 **0.5419** vs test F1 **0.4511** -> moderate generalization gap.
-  - Random Forest: train accuracy/F1 **1.0000/1.0000** vs test **0.8469/0.1818** -> clear overfitting and poor minority-class recall.
+  - Perceptron: evaluate train vs test metrics and adjust decision threshold for recall/precision tradeoff.
 - **Regression:**
   - Linear Regression: train R² **0.9460** vs test R² **0.9376** -> stable generalization.
   - Random Forest: train R² **0.9935** vs test R² **0.9443** -> some overfitting, though still best test error.
@@ -267,9 +267,9 @@ For full alignment with the assignment, document **at least one** tuning approac
 
 *Next step for assignment alignment:* run `GridSearchCV` or `RandomizedSearchCV` on the training split only, select by CV ROC-AUC (classification) / CV RMSE (regression), then report final test metrics once.
 
-### 6.6 Feature importance (Random Forest)
+### 6.6 Interpreting linear models
 
-Random Forest **feature importances** are plotted in the notebooks (transformed feature names after one-hot encoding).
+For linear models (Logistic Regression / Perceptron), interpretability can use absolute coefficient magnitude on the transformed features (after one-hot encoding).
 
 **Top features from executed models:**
 - **Attrition (RandomForestClassifier):** `MonthlyIncome`, `Age`, `TotalWorkingYears`, `DailyRate`, `YearsAtCompany` were the strongest contributors among transformed features.
@@ -288,7 +288,7 @@ The **test set** (20%) is used for the **final** reported metrics in Section 6.2
 **Current state:** Models are saved as `.pkl` files suitable for loading with `joblib` in a small service or app.
 
 **Recommended minimal design:**
-- **Streamlit** or **FastAPI** app loads `models/random_forest_attrition.pkl` (or chosen production model), accepts a row of employee features (form or JSON), runs `pipeline.predict` / `predict_proba`, returns prediction + optional SHAP later.
+- **Streamlit** or **FastAPI** app loads `models/perceptron_attrition.pkl` (or chosen production model), accepts a row of employee features (form or JSON), runs `pipeline.predict` / `predict_proba`, returns prediction + optional SHAP later.
 - **Flask** is equally valid for a simple REST endpoint.
 
 

@@ -59,7 +59,7 @@ download_ibm_hr_dataset()  # requires ~/.kaggle/kaggle.json
 | Path | Purpose |
 |------|---------|
 | `notebooks/01_EDA.ipynb` | Exploratory data analysis and visual summaries |
-| `notebooks/02_Classification.ipynb` | Preprocess, split, train (Logistic Regression, Random Forest), evaluate attrition models |
+| `notebooks/02_Classification.ipynb` | Preprocess, split, train (Logistic Regression, Perceptron), evaluate attrition models |
 | `notebooks/03_Regression.ipynb` | Same pipeline for predicting **MonthlyIncome** (Linear Regression, Random Forest) |
 | `scripts/preprocessing.py` | Load, clean, encode/scale via `ColumnTransformer`, train/val/test split |
 | `scripts/train_classification.py` | Classification pipelines, metrics, save/load, feature importances |
@@ -113,7 +113,7 @@ streamlit run streamlit_app.py
 ```
 
 Requirements:
-- `models/random_forest_attrition.pkl` exists (already produced in this project).
+- `models/perceptron_attrition.pkl` exists (already produced in this project).
 
 The app returns:
 - predicted class (`Yes` / `No`)
@@ -126,7 +126,7 @@ The app returns:
    - `streamlit_app.py`
    - `requirements.txt`
    - `runtime.txt`
-   - `models/random_forest_attrition.pkl`
+   - `models/perceptron_attrition.pkl`
 3. Go to [Streamlit Community Cloud](https://share.streamlit.io/) and click **New app**.
 4. Select your GitHub repo, branch, and set:
    - **Main file path:** `streamlit_app.py`
@@ -142,4 +142,4 @@ Note: the Streamlit app includes both:
 
 - **Process write-up (Markdown):** `reports/ML_Process_Documentation.md` — answers the ML-process rubric; fill placeholders and paste notebook metrics, then export to **PDF** if your instructor requires a PDF.
 - Replace the placeholders in `reports/` with your final **PDF** (if not exported from the Markdown) and **PowerPoint** presentation as required by your course.
-- Saved models (optional for submission): `models/logistic_regression_attrition.pkl`, `models/random_forest_attrition.pkl`, `models/linear_regression_income.pkl`, `models/random_forest_income.pkl` (paths used in the notebooks).
+- Saved models (optional for submission): `models/logistic_regression_attrition.pkl`, `models/perceptron_attrition.pkl`, `models/linear_regression_income.pkl`, `models/random_forest_income.pkl` (paths used in the notebooks).
